@@ -10,6 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="robots" content="noindex">
+<meta name="version" content="1.0.0">
 <meta name="theme-color" content="#17215c">
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="snowman-icon-180.png">
@@ -34,6 +35,8 @@ button:focus-visible{outline:4px solid #ffd84d;outline-offset:3px}
 #place{right:calc(14px + env(safe-area-inset-right));overflow:hidden}
 #place canvas{width:68px;height:68px;display:block}
 #wake{left:50%;margin-left:-38px;width:76px;height:76px;bottom:calc(20px + env(safe-area-inset-bottom))}
+#ver{position:fixed;top:calc(20px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));min-width:64px;height:44px;padding:4px 14px 0;border-radius:22px;background:#0d144066;color:#fff;font-size:15px}
+#ver.on{background:#fff;color:#28357f}
 #again.ask{background:var(--red);color:#fff;transform:scale(1.2)}
 #tabs{position:fixed;display:flex;gap:8px;justify-content:center}
 #tabs button{width:58px;height:58px;border-radius:18px;background:#ffffffb8;padding:4px}
@@ -58,6 +61,7 @@ h1{margin:0;font-weight:900;font-size:clamp(44px,12vmin,92px);line-height:.95;te
 <div id="title"><h1>Big Snowy<br>Whoosh</h1><div><button id="carry" hidden><svg viewBox="0 0 40 40"><circle cx="20" cy="28" r="11" fill="#fff"/><circle cx="20" cy="13" r="8" fill="#fff"/><path d="M12 8h16M15 8V1h10v7" fill="#28357f" stroke="#28357f" stroke-width="3"/><circle cx="17" cy="13" r="1.4"/><circle cx="23" cy="13" r="1.4"/><path d="M20 15l7 2-7 1z" fill="#ff8a1f"/></svg>My snowman</button><button id="play"><svg viewBox="0 0 40 40"><circle cx="17" cy="23" r="14" fill="#fff" stroke="#aab6e6" stroke-width="2"/><path d="M32 3v14M25 10h14" stroke="#ffc400" stroke-width="5" stroke-linecap="round"/></svg>New snowman</button></div></div>
 <div id="tabs" hidden></div>
 <button id="go" hidden aria-label="Fly"><svg viewBox="0 0 40 40"><path d="M20 3l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z"/></svg>Fly!</button>
+<button id="ver" aria-label="Game version. Tap five times to get the newest version."></button>
 <button id="again" class="r" hidden aria-label="Start a new snowman"><svg viewBox="0 0 32 32"><path d="M6 16a10 10 0 1 0 4-8M10 2v7h7"/></svg></button>
 <button id="undo" class="r" hidden aria-label="Undo"><svg viewBox="0 0 32 32"><path d="M12 7l-7 7 7 7M5 14h14a7 7 0 0 1 0 14h-4"/></svg></button>
 <button id="night" class="r" hidden aria-label="Goodnight"><svg viewBox="0 0 32 32"><path d="M20 4a12 12 0 1 0 8 18A10 10 0 0 1 20 4z" fill="#ffd84d"/><path d="M22 7h6l-6 7h6"/></svg></button>
@@ -172,7 +176,7 @@ function size(){W=innerWidth;H=innerHeight;D=min(2,devicePixelRatio||1);cv.width
   else{t.cssText=`left:0;right:0;top:${L.y-70}px`;g.cssText=`right:14px;top:${L.y-178}px`}}
 addEventListener('resize',()=>{size();if(roll&&!roll.go){roll.x=clamp(roll.x,40,W-40);roll.y=clamp(roll.y,L.hz+20,H-30)}trail=[]});
 
-function show(){const d=mode==='dress',f=mode==='fly';$('title').hidden=mode!=='title';$('tabs').hidden=$('go').hidden=!d;$('again').hidden=!(d||mode==='roll');$('undo').hidden=!(d||(mode==='roll'&&canBack));$('home').hidden=$('night').hidden=$('place').hidden=!f;$('wake').hidden=mode!=='night';if(windG)windG.gain.setTargetAtTime(f?.05:0,ac.currentTime,.6)}
+function show(){const d=mode==='dress',f=mode==='fly';$('title').hidden=mode!=='title';$('ver').hidden=mode!=='title'&&mode!=='night';$('tabs').hidden=$('go').hidden=!d;$('again').hidden=!(d||mode==='roll');$('undo').hidden=!(d||(mode==='roll'&&canBack));$('home').hidden=$('night').hidden=$('place').hidden=!f;$('wake').hidden=mode!=='night';if(windG)windG.gain.setTargetAtTime(f?.05:0,ac.currentTime,.6)}
 const need=()=>(min(W,H)*1.6+200)*(built?.5:1);
 function newBall(){roll={r:20,x:clamp(L.cx+L.s*140,60,W-60),y:L.by+min(40,H-L.by-30),a:0,d:0};idle=2}
 function start(m){mode=m;parts=[];drag=null;RP.clear();F.pid=null;
@@ -481,6 +485,20 @@ tap('undo',()=>{if(mode==='roll'){if(canBack&&OLD.length&&!fadeTo){canBack=0;its
 let askT;tap('again',()=>{const b=$('again');if(b.classList.contains('ask')){b.classList.remove('ask');S.boing();go('roll')}else{b.classList.add('ask');S.pop();clearTimeout(askT);askT=setTimeout(()=>b.classList.remove('ask'),2500)}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){save();try{speechSynthesis.cancel()}catch(e){}ac&&ac.suspend().catch(()=>{})}else ac&&ac.resume().catch(()=>{})});
 addEventListener('pointerdown',()=>{quiet=0},true);
+/* the version lives in one place: the version meta tag in the head */
+const verOf=d=>d.querySelector('meta[name=version]')?.content||'',VER=verOf(document),FRESH=KEY+'-fresh';
+let vn=0,vt,busy=0;
+const label=(t,ms)=>{const b=$('ver');clearTimeout(vt);b.textContent=t||'v'+VER;b.classList.toggle('on',!!t);if(ms)vt=setTimeout(()=>{vn=0;label()},ms)};
+async function refresh(){busy=1;label('Checking...');
+  try{const r=await fetch(location.pathname+'?fresh='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;
+    const v=verOf(new DOMParser().parseFromString(await r.text(),'text/html'));if(!v)throw 0;
+    save();try{sessionStorage.setItem(FRESH,'1')}catch(e){}
+    try{const g=await navigator.serviceWorker?.getRegistration();if(g)await Promise.race([g.update(),new Promise(k=>setTimeout(k,3000))])}catch(e){}
+    label('Loading v'+v);location.replace(location.pathname+'?fresh='+Date.now())}
+  catch(e){busy=0;S.boing();label('Couldn\'t check. Still v'+VER,4000)}}
+label();
+try{if(sessionStorage.getItem(FRESH)){sessionStorage.removeItem(FRESH);label('Newest version: v'+VER,5000)}}catch(e){}
+tap('ver',()=>{if(busy)return;vn++;S.pop();if(vn>=5){vn=0;refresh()}else label('v'+VER+'  '+'\u2605'.repeat(vn),2500)});
 const sound=()=>{if(master)master.gain.value=on?.55:0;if(!on)try{speechSynthesis.cancel()}catch(e){}$('snd').setAttribute('aria-pressed',on);$('wav').toggleAttribute('hidden',!on);$('mut').toggleAttribute('hidden',on)};
 tap('snd',()=>{on=!on;try{localStorage.setItem(KEY+'-sound',on?1:0)}catch(e){}sound()});
 try{on=localStorage.getItem(KEY+'-sound')!=='0'}catch(e){}sound();
